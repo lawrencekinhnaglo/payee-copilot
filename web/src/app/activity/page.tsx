@@ -1,6 +1,6 @@
 "use client";
 
-import { checkoutAbi, getLogsChunked, txUrl } from "@aevum-kit/aevum";
+import { payeeCopilotAbi, getLogsChunked, txUrl } from "@aevum-kit/aevum";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -19,7 +19,7 @@ const WINDOWS = [
 export default function ActivityPage() {
   const { net } = useNetwork();
   const appChain = net.chain;
-  const checkoutAddress = net.checkout;
+  const copilotAddress = net.copilot;
   const deployBlock = net.deployBlock;
   const hasExplorer = net.hasExplorer;
   const client = usePublicClient({ chainId: appChain.id }) as PublicClient | undefined;
@@ -30,16 +30,16 @@ export default function ActivityPage() {
   const [progress, setProgress] = useState(0);
 
   const logs = useQuery({
-    queryKey: ["paid-logs", appChain.id, checkoutAddress, windowSize.toString(), onlyMine ? address : null],
-    enabled: Boolean(client && checkoutAddress),
+    queryKey: ["paid-logs", appChain.id, copilotAddress, windowSize.toString(), onlyMine ? address : null],
+    enabled: Boolean(client && copilotAddress),
     queryFn: async () => {
       const head = await client!.getBlockNumber();
       let from = head > windowSize ? head - windowSize + 1n : 0n;
       if (deployBlock !== undefined && deployBlock > from) from = deployBlock;
       setProgress(0);
       const result = await getLogsChunked(client!, {
-        address: checkoutAddress!,
-        event: getAbiItem({ abi: checkoutAbi, name: "Paid" }),
+        address: copilotAddress!,
+        event: getAbiItem({ abi: payeeCopilotAbi, name: "Paid" }),
         args: onlyMine && address ? { payer: address } : undefined,
         fromBlock: from,
         toBlock: head,
@@ -55,10 +55,10 @@ export default function ActivityPage() {
     <main className="shell">
       <div className="page-head">
         <div>
-          <p className="eyebrow">Example · reading events</p>
+          <p className="eyebrow">On-chain audit trail</p>
           <h1>Payment activity</h1>
           <p className="lede">
-            Every <code>Paid</code> event from your Checkout. Aevum serves at most 1,000 blocks per <code>eth_getLogs</code> call, so the kit
+            Every <code>Paid</code> event from PayeeCopilot. Aevum serves at most 1,000 blocks per <code>eth_getLogs</code> call, so the kit
             reads in chunks.
           </p>
         </div>
@@ -72,9 +72,9 @@ export default function ActivityPage() {
         )}
       </div>
 
-      {!checkoutAddress ? (
+      {!copilotAddress ? (
         <div className="card empty">
-          No Checkout configured for {net.label}. Set <code>NEXT_PUBLIC_CHECKOUT_{net.key.toUpperCase()}</code> in <code>web/.env.local</code>.
+          No PayeeCopilot configured for {net.label}. Set <code>NEXT_PUBLIC_COPILOT_{net.key.toUpperCase()}</code> in <code>web/.env.local</code>.
         </div>
       ) : (
         <section className="card flush">
@@ -111,7 +111,7 @@ export default function ActivityPage() {
 
           {logs.data && logs.data.items.length === 0 && !logs.isFetching && (
             <p className="empty">
-              No payments in blocks {logs.data.from.toString()}–{logs.data.head.toString()}. <Link href="/checkout">Make one</Link>.
+              No payments in blocks {logs.data.from.toString()}–{logs.data.head.toString()}. <Link href="/copilot">Make one</Link>.
             </p>
           )}
 
@@ -120,7 +120,9 @@ export default function ActivityPage() {
               <table className="data">
                 <thead>
                   <tr>
-                    <th>Order</th>
+                    <th>Payment</th>
+                    <th>Payee</th>
+                    <th>Status</th>
                     <th>Payer</th>
                     <th className="right">Amount</th>
                     <th className="right">Block</th>
@@ -130,14 +132,16 @@ export default function ActivityPage() {
                 <tbody>
                   {logs.data.items.map((l) => (
                     <tr key={`${l.transactionHash}-${l.logIndex}`}>
-                      <td className="mono">{l.args.orderId ? orderLabel(l.args.orderId) : "—"}</td>
+                      <td className="mono">{l.args.paymentId ? orderLabel(l.args.paymentId) : "—"}</td>
                       <td className="mono">{short(l.args.payer ?? "")}</td>
+                      <td className="mono">{short(l.args.payee ?? "")}</td>
+                      <td>{l.args.verified ? <span className="badge good">Confirmed</span> : <span className="badge warn">Unverified</span>}</td>
                       <td className="right num">
                         {formatUnits(l.args.amount ?? 0n, token.decimals)} {token.symbol}
                       </td>
                       <td className="right num">{l.blockNumber?.toString()}</td>
                       <td style={{ display: "flex", gap: 14 }}>
-                        <Link href={`/receipts/${l.args.orderId}?tx=${l.transactionHash}&chain=${appChain.id}`}>Receipt</Link>
+                        <Link href={`/receipts/${l.args.paymentId}?tx=${l.transactionHash}&chain=${appChain.id}`}>Receipt</Link>
                         {hasExplorer && l.transactionHash && (
                           <a href={txUrl(l.transactionHash)} target="_blank" rel="noreferrer">
                             Tx

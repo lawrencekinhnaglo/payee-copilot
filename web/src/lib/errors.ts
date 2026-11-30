@@ -11,8 +11,20 @@ export function explain(error: unknown): string {
     const revert = error.walk((e) => e instanceof ContractFunctionRevertedError);
     if (revert instanceof ContractFunctionRevertedError) {
       const name = revert.data?.errorName;
-      if (name === "AlreadyPaid") return "This order is already paid. Start a new order.";
+      if (name === "AlreadyPaid") return "This payment id is already settled. The assistant will start a new one.";
       if (name === "ZeroAmount") return "The amount must be more than zero.";
+      if (name === "HandleTaken") return "That handle is already registered.";
+      if (name === "HandleInvalid") return "That handle is not valid. Use 3 to 32 letters, numbers or single hyphens.";
+      if (name === "HandleNotFound") return "No payee is registered under that handle.";
+      if (name === "AlreadyRegistered") return "This wallet already has a handle. Update it, or revoke it first.";
+      if (name === "NotHandleOwner") return "Only the wallet that owns this handle can change it.";
+      if (name === "PayeeInactive") return "That payee revoked their handle. Don't send this payment.";
+      if (name === "PayeeMismatch") return "The payee address changed since you looked it up. Refresh and confirm again.";
+      if (name === "SessionInactive") return "Your spend session has expired or was revoked. Set a new cap to continue.";
+      if (name === "CapExceeded") return "This payment is over your remaining session cap. Lower the amount, or set a new cap.";
+      if (name === "SessionInvalid") return "A session cap must be more than zero, and last between 5 minutes and 30 days.";
+      if (name === "MemoTooLong") return "The memo can be at most 140 characters.";
+      if (name === "NameInvalid") return "Enter a display name between 1 and 64 characters.";
       const reason = revert.reason ?? "";
       if (/invalid signature/i.test(reason)) return "The signature doesn't match this order or amount. Sign again.";
       if (/expired/i.test(reason)) return "Your signature expired before it was submitted. Nothing was charged. Sign again.";

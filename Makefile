@@ -17,7 +17,7 @@ AMOUNT      ?= 100
 # `make fork` runs under its own chain ID so wallets and signatures never mix it up with the real testnet.
 FORK_CHAIN  := 440050
 
-.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum mint deal dev
+.PHONY: help install build test test-fork check anvil fork deploy-local deploy-fork deploy-aevum seed-local seed-fork mint deal dev
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36mmake %-14s\033[0m %s\n", $$1, $$2}'
@@ -45,13 +45,13 @@ anvil: ## Empty local chain (31337) with Aevum's EVM rules
 fork: ## Local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
 	anvil --fork-url $(AEVUM_RPC) --hardfork shanghai --chain-id $(FORK_CHAIN) --port $(FORK_PORT)
 
-deploy-local: ## Deploy MockUSD8 + Checkout to `make anvil`
+deploy-local: ## Deploy MockUSD8 + PayeeCopilot to `make anvil`
 	cd contracts && forge script script/Deploy.s.sol --rpc-url $(LOCAL_RPC) --broadcast --unlocked --sender $(ANVIL_0)
 
 # Deploy from a random address nobody has the key for (anvil impersonates it), not from a public
 # anvil account. Otherwise the fork's contract addresses could be claimed on the real testnet by
 # anyone holding that public key.
-deploy-fork: ## Deploy Checkout (real tUSD8) to `make fork`
+deploy-fork: ## Deploy PayeeCopilot (real tUSD8) to `make fork`
 	@test "$$(cast chain-id --rpc-url $(FORK_RPC))" = "$(FORK_CHAIN)" || (echo "This only works on 'make fork'." && exit 1)
 	@DEPLOYER=$$(cast to-check-sum-address 0x$$(openssl rand -hex 20)); \
 	  cast rpc anvil_setBalance $$DEPLOYER 0x8ac7230489e80000 --rpc-url $(FORK_RPC) > /dev/null && \
@@ -59,9 +59,28 @@ deploy-fork: ## Deploy Checkout (real tUSD8) to `make fork`
 	  echo "Deploying from throwaway address $$DEPLOYER (no private key exists for it)" && \
 	  cd contracts && MERCHANT=$${MERCHANT:-$(ANVIL_0)} forge script script/Deploy.s.sol --rpc-url $(FORK_RPC) --broadcast --unlocked --sender $$DEPLOYER
 
-deploy-aevum: ## Deploy Checkout to Aevum testnet. Needs ACCOUNT=<keystore name> (see README)
+deploy-aevum: ## Deploy PayeeCopilot to Aevum testnet. Needs ACCOUNT=<keystore name> (see README)
 	@test -n "$(ACCOUNT)" || (echo "Set ACCOUNT=<name>. Create one with: cast wallet import <name> --interactive" && exit 1)
 	cd contracts && forge script script/Deploy.s.sol --rpc-url $(AEVUM_RPC) --broadcast --legacy --account $(ACCOUNT)
+
+
+seed-local: ## `make anvil` only: register demo payees (@acme-studio, @alice-design, @hk-landlord). Needs COPILOT=<address>
+	@test -n "$(COPILOT)" || (echo "Usage: make seed-local COPILOT=0x..." && exit 1)
+	@test "$$(cast chain-id --rpc-url $(LOCAL_RPC))" = "31337" || (echo "This only works on 'make anvil'." && exit 1)
+	@for A in 0x1111111111111111111111111111111111111111 0x2222222222222222222222222222222222222222 0x3333333333333333333333333333333333333333; do \
+	  cast rpc anvil_setBalance $$A 0x8ac7230489e80000 --rpc-url $(LOCAL_RPC) > /dev/null; \
+	  cast rpc anvil_impersonateAccount $$A --rpc-url $(LOCAL_RPC) > /dev/null; \
+	done
+	cd contracts && COPILOT=$(COPILOT) forge script script/Seed.s.sol --rpc-url $(LOCAL_RPC) --broadcast --unlocked --slow
+
+seed-fork: ## `make fork` only: register demo payees. Needs COPILOT=<address>
+	@test -n "$(COPILOT)" || (echo "Usage: make seed-fork COPILOT=0x..." && exit 1)
+	@test "$$(cast chain-id --rpc-url $(FORK_RPC))" = "$(FORK_CHAIN)" || (echo "This only works on 'make fork'." && exit 1)
+	@for A in 0x1111111111111111111111111111111111111111 0x2222222222222222222222222222222222222222 0x3333333333333333333333333333333333333333; do \
+	  cast rpc anvil_setBalance $$A 0x8ac7230489e80000 --rpc-url $(FORK_RPC) > /dev/null; \
+	  cast rpc anvil_impersonateAccount $$A --rpc-url $(FORK_RPC) > /dev/null; \
+	done
+	cd contracts && COPILOT=$(COPILOT) forge script script/Seed.s.sol --rpc-url $(FORK_RPC) --broadcast --unlocked --slow
 
 mint: ## `make anvil` only: mint AMOUNT MockUSD8 to TO. Needs CHECKOUT=<address>
 	@test -n "$(TO)" -a -n "$(CHECKOUT)" || (echo "Usage: make mint TO=0x... CHECKOUT=0x... [AMOUNT=100]" && exit 1)

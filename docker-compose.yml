@@ -1,0 +1,18 @@
+# Serves the Payee Copilot UI on http://localhost:3000 against Aevum testnet.
+# Pass the deployed contract address:
+#   NEXT_PUBLIC_COPILOT_AEVUM=0x... docker compose up --build
+services:
+  web:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_NETWORKS: aevum
+        NEXT_PUBLIC_COPILOT_AEVUM: ${NEXT_PUBLIC_COPILOT_AEVUM:-}
+        NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM: ${NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM:-}
+        NEXT_PUBLIC_REPO_URL: ${NEXT_PUBLIC_REPO_URL:-}
+    ports:
+      - "3000:3000"
+    environment:
+      # Optional. Enables gasless mode; use a fresh test wallet with tQDAY, never a key of value.
+      RELAYER_PRIVATE_KEY: ${RELAYER_PRIVATE_KEY:-}
+      RELAYER_MAX_AMOUNT: ${RELAYER_MAX_AMOUNT:-20}

@@ -26,7 +26,7 @@ export default function SetupPage() {
   const { net, select } = useNetwork();
   const appChain = net.chain;
   const chainMode = net.key;
-  const checkoutAddress = net.checkout;
+  const copilotAddress = net.copilot;
   const { address, isConnected, chainId, connector } = useAccount();
   const onChain = isConnected && chainId === appChain.id;
   const token = useToken();
@@ -40,7 +40,7 @@ export default function SetupPage() {
     chainId: appChain.id,
     query: { enabled: onChain && Boolean(token.address) },
   });
-  const code = useBytecode({ address: checkoutAddress, chainId: appChain.id, query: { enabled: Boolean(checkoutAddress) } });
+  const code = useBytecode({ address: copilotAddress, chainId: appChain.id, query: { enabled: Boolean(copilotAddress) } });
 
   // Wallets don't list tokens on custom networks by themselves. This asks the wallet to show it
   // on the network it is on now (the app's network, since the button only shows when onChain).
@@ -80,19 +80,19 @@ export default function SetupPage() {
           ? { title: "Gas (tQDAY)", status: "warn", value: "0 tQDAY", detail: DISCORD_FAUCET, action: { label: "Open web faucet", href: links.faucetWeb } }
           : { title: "Gas", status: "warn", value: "0", detail: chainMode === "fork" ? "Give yourself tQDAY and tUSD8 with `make deal TO=<address>`." : "Import one of anvil's default accounts into your wallet (local chain only)." },
     !onChain || tokenValue === undefined
-      ? { title: `${token.symbol} balance`, status: "idle", value: "—", detail: "The stablecoin the checkout uses (6 decimals)." }
+      ? { title: `${token.symbol} balance`, status: "idle", value: "—", detail: "The stablecoin Payee Copilot uses (6 decimals)." }
       : tokenValue > 0n
         ? { title: `${token.symbol} balance`, status: "ok", value: `${formatUnits(tokenValue, token.decimals)} ${token.symbol}`, detail: chainMode === "fork" ? "Ready to pay. Also copied from Aevum testnet." : "Ready to pay.", action: addToken }
         : chainMode === "aevum"
           ? { title: "tUSD8 balance", status: "warn", value: "0 tUSD8", detail: DISCORD_FAUCET, action: addToken }
           : { title: `${token.symbol} balance`, status: "warn", value: "0", detail: chainMode === "fork" ? "On a fork, give yourself tUSD8 with `make deal TO=<address>`." : "MockUSD8 lets anyone mint: `make mint TO=<address>`.", action: addToken },
-    !checkoutAddress
-      ? { title: "Checkout contract", status: "warn", value: "not set", detail: chainMode === "aevum" ? "Deploy it with `make deploy-aevum`, then set NEXT_PUBLIC_CHECKOUT_AEVUM in web/.env.local." : chainMode === "fork" ? "Deploy it with `make deploy-fork`, then set NEXT_PUBLIC_CHECKOUT_FORK in web/.env.local." : "Deploy it with `make deploy-local`, then set NEXT_PUBLIC_CHECKOUT_LOCAL in web/.env.local." }
+    !copilotAddress
+      ? { title: "PayeeCopilot contract", status: "warn", value: "not set", detail: chainMode === "aevum" ? "Deploy it with `make deploy-aevum`, then set NEXT_PUBLIC_COPILOT_AEVUM in web/.env.local." : chainMode === "fork" ? "Deploy it with `make deploy-fork`, then set NEXT_PUBLIC_COPILOT_FORK in web/.env.local." : "Deploy it with `make deploy-local`, then set NEXT_PUBLIC_COPILOT_LOCAL in web/.env.local." }
       : code.isLoading
-        ? { title: "Checkout contract", status: "idle", value: short(checkoutAddress), detail: "Looking it up…" }
+        ? { title: "PayeeCopilot contract", status: "idle", value: short(copilotAddress), detail: "Looking it up…" }
         : code.data && code.data !== "0x"
-          ? { title: "Checkout contract", status: "ok", value: short(checkoutAddress), detail: "Deployed and reachable." }
-          : { title: "Checkout contract", status: "bad", value: short(checkoutAddress), detail: `No contract at this address on ${appChain.name}. Check the address in web/.env.local.` },
+          ? { title: "PayeeCopilot contract", status: "ok", value: short(copilotAddress), detail: "Deployed and reachable." }
+          : { title: "PayeeCopilot contract", status: "bad", value: short(copilotAddress), detail: `No contract at this address on ${appChain.name}. Check the address in web/.env.local.` },
   ];
 
   const passed = checks.filter((c) => c.status === "ok").length;
@@ -103,8 +103,8 @@ export default function SetupPage() {
       <section className="page-head">
         <div>
           <p className="eyebrow">Step 0 · Before you build</p>
-          <h1>Is your setup ready for Aevum?</h1>
-          <p className="lede">We check your wallet, network, balances and contract, and tell you exactly what to fix.</p>
+          <h1>Is your setup ready to pay on Aevum?</h1>
+          <p className="lede">We check your wallet, network, tUSD8 balance and PayeeCopilot contract, then you can open the assistant.</p>
         </div>
         <div className="score" aria-live="polite">
           <span className="score-num">
@@ -112,7 +112,7 @@ export default function SetupPage() {
             <small> / {checks.length}</small>
           </span>
           <span style={{ fontSize: 13, fontWeight: 600, color: left ? "var(--warn)" : "var(--good)" }}>
-            {left ? `${left} item${left > 1 ? "s" : ""} to fix` : "Ready to build"}
+            {left ? `${left} item${left > 1 ? "s" : ""} to fix` : "Ready to pay"}
           </span>
         </div>
       </section>

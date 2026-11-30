@@ -11,19 +11,18 @@ import {
   type Hex,
 } from "viem";
 import { nonceManager, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
-import { aevumFork, checkoutAbi, isAnvilAccount, localAnvil, TUSD8_DECIMALS } from "@aevum-kit/aevum";
+import { aevumFork, isAnvilAccount, localAnvil, payeeCopilotAbi, TUSD8_DECIMALS } from "@aevum-kit/aevum";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { explain } from "@/lib/errors";
-import { priceOf } from "@/lib/order";
 
 /**
  * The relayer behind "Gasless" checkout. The buyer only signs; this route submits
- * Checkout.payWithAuthorization and pays the gas from RELAYER_PRIVATE_KEY.
+ * PayeeCopilot.payWithAuthorization and pays the gas from RELAYER_PRIVATE_KEY.
  *
  * Anyone on the internet can call this route, and every transaction it sends costs YOUR gas.
  * The rails, in the order they run:
- *  1. Only YOUR Checkout, only payWithAuthorization. It never forwards arbitrary calls.
- *  2. Only the price your app set for that order (priceOf). Dust payments to burn gas are refused.
+ *  1. Only YOUR PayeeCopilot, only payWithAuthorization for a confirmed handle. It never forwards arbitrary calls.
+ *  2. Amount must be > 0 and <= RELAYER_MAX_AMOUNT (default 20 tUSD8). Unverified (raw address) payments are refused.
  *  3. Not already paid, and not already being submitted.
  *  4. Simulated first, so a bad or expired signature costs nothing.
  *  5. Rate limits per IP and per payer, and a daily cap on transactions.
@@ -119,7 +118,7 @@ function networkFor(chainId: unknown): Network | undefined {
 export async function GET(req: Request) {
   const net = networkFor(new URL(req.url).searchParams.get("chainId"));
   const account = net ? usable(relayer(), net) : undefined;
-  return NextResponse.json({ enabled: Boolean(account && net?.checkout), relayer: account?.address ?? null });
+  return NextResponse.json({ enabled: Boolean(account && net?.copilot), relayer: account?.address ?? null });
 }
 
 export async function POST(req: Request) {
@@ -136,27 +135,30 @@ export async function POST(req: Request) {
   const net = networkFor(body.chainId);
   if (!net) return fail("This network isn't enabled in the app.");
   const account = usable(relayer(), net);
-  const checkoutAddress = net.checkout;
-  if (!account || !checkoutAddress) {
-    // Which settings are missing is useful while you build, and nobody else's business once deployed.
+  const copilotAddress = net.copilot;
+  if (!account || !copilotAddress) {
     return fail(
       isDev
-        ? `Gasless mode is off on ${net.label}. Set RELAYER_PRIVATE_KEY (not an anvil key, except on local chains) and NEXT_PUBLIC_CHECKOUT_${net.key.toUpperCase()} in web/.env.local.`
+        ? `Gasless mode is off on ${net.label}. Set RELAYER_PRIVATE_KEY (not an anvil key, except on local chains) and NEXT_PUBLIC_COPILOT_${net.key.toUpperCase()} in web/.env.local.`
         : "Gasless mode isn't available right now. Use Standard mode.",
       503,
     );
   }
 
-  const { orderId, from, amount, validAfter, validBefore, signature } = body;
+  const maxAmount = parseUnits((process.env.RELAYER_MAX_AMOUNT ?? "20").trim() || "20", TUSD8_DECIMALS);
+  const { paymentId, handle, expectedPayee, from, amount, validAfter, validBefore, memo, signature } = body;
   if (
-    !(typeof orderId === "string" && isHex(orderId) && orderId.length === 66) ||
+    !(typeof paymentId === "string" && isHex(paymentId) && paymentId.length === 66) ||
+    !(typeof handle === "string" && handle.length >= 3 && handle.length <= 32) ||
+    !(typeof expectedPayee === "string" && isAddress(expectedPayee)) ||
     !(typeof from === "string" && isAddress(from)) ||
+    !(typeof memo === "string" && memo.length <= 140) ||
     !isUint(amount) || !isUint(validAfter) || !isUint(validBefore) ||
     !(typeof signature === "string" && isHex(signature))
   ) {
     return fail("Malformed payment request.");
   }
-  if (BigInt(amount) !== parseUnits(priceOf(orderId), TUSD8_DECIMALS)) return fail("The amount doesn't match this order's price.");
+  if (BigInt(amount) === 0n || BigInt(amount) > maxAmount) return fail("Amount is outside the relayer's allowed range.");
   const now = BigInt(Math.floor(Date.now() / 1000));
   if (BigInt(validBefore) > now + MAX_WINDOW_SECONDS) return fail("Signature window is too long (max 1 hour).");
   if (limited(`payer:${from.toLowerCase()}`, PER_PAYER_PER_MINUTE)) return fail("Too many payments from this address. Wait a minute.", 429);
@@ -173,12 +175,12 @@ export async function POST(req: Request) {
   const client = createPublicClient({ chain: net.chain, transport });
   const wallet = createWalletClient({ account, chain: net.chain, transport });
 
-  const flightKey = `${net.chain.id}:${orderId.toLowerCase()}`;
-  if (!claimInFlight(flightKey)) return fail("This order is already being submitted.", 409);
+  const flightKey = `${net.chain.id}:${paymentId.toLowerCase()}`;
+  if (!claimInFlight(flightKey)) return fail("This payment is already being submitted.", 409);
   try {
-    if (await client.readContract({ address: checkoutAddress, abi: checkoutAbi, functionName: "isPaid", args: [orderId] })) {
+    if (await client.readContract({ address: copilotAddress, abi: payeeCopilotAbi, functionName: "isPaid", args: [paymentId] })) {
       inFlight.delete(flightKey);
-      return fail("This order is already paid. Start a new order.", 409);
+      return fail("This payment is already settled.", 409);
     }
     if (overDailyLimit()) {
       inFlight.delete(flightKey);
@@ -187,10 +189,10 @@ export async function POST(req: Request) {
 
     const call = {
       account,
-      address: checkoutAddress,
-      abi: checkoutAbi,
+      address: copilotAddress,
+      abi: payeeCopilotAbi,
       functionName: "payWithAuthorization",
-      args: [orderId, from, BigInt(amount), BigInt(validAfter), BigInt(validBefore), vNum, r, s],
+      args: [paymentId, handle, expectedPayee, from, BigInt(amount), BigInt(validAfter), BigInt(validBefore), memo, vNum, r, s],
     } as const;
     await client.simulateContract(call);
     const hash = await wallet.writeContract({ ...call, type: "legacy" });

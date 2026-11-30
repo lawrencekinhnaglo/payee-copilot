@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+web/.next
+web/.env.local
+**/.env
+!**/.env.example
+contracts/out
+contracts/cache
+contracts/broadcast
+contracts/lib
+**/.DS_Store
+SUBMISSION_DRAFT.md

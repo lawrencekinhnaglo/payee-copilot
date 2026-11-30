@@ -1,8 +1,8 @@
 {
-  "name": "aevum-starter-kit",
+  "name": "payee-copilot",
   "version": "0.1.0",
   "private": true,
-  "description": "Starter kit for building on QDay Aevum testnet: Foundry contracts, a Next.js app and TypeScript examples.",
+  "description": "Payee Copilot: Confirmation-of-Payee tUSD8 payments on QDay Aevum testnet, built on the Aevum Starter Kit.",
   "license": "MIT",
   "packageManager": "pnpm@10.8.1",
   "engines": {
