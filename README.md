@@ -104,6 +104,16 @@ A recorded local-fork run (addresses and transaction hashes, **not** testnet evi
 
 ### Aevum testnet
 
+**Live deployment (8 Dec 2026):**
+
+| | |
+|---|---|
+| PayeeCopilot | [`0x434886C0809a033A5768e772631C1628C061d95a`](https://explorer-test.qday.info/address/0x434886C0809a033A5768e772631C1628C061d95a) |
+| Deploy block | `5205227` |
+| Deploy tx | [`0xd5ea69925d25d6aab05e5600eb7dddfa84e7ff3a2b53ade7002d3af8f93dc978`](https://explorer-test.qday.info/tx/0xd5ea69925d25d6aab05e5600eb7dddfa84e7ff3a2b53ade7002d3af8f93dc978) |
+| Demo handle | `@acme-studio` → `0xB8ED31b82754cfEB0f26399C17eA743766388B55` |
+| Confirmed pay (1 tUSD8) | [`0xc955db627a82e573f0039741be80b6784baf50144d3c5bcafbf241202ac095e9`](https://explorer-test.qday.info/tx/0xc955db627a82e573f0039741be80b6784baf50144d3c5bcafbf241202ac095e9) |
+
 Keep the deployer key out of files and shell history.
 
 ```bash
@@ -112,11 +122,9 @@ cast wallet address --account aevum-deployer      # fund this address from the f
 make deploy-aevum ACCOUNT=aevum-deployer
 ```
 
-Then set `NEXT_PUBLIC_COPILOT_AEVUM` and `NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM` in `web/.env.local`, and add `aevum` to `NEXT_PUBLIC_NETWORKS`.
+Then set `NEXT_PUBLIC_COPILOT_AEVUM=0x434886C0809a033A5768e772631C1628C061d95a` and `NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM=5205227` in `web/.env.local`, and add `aevum` to `NEXT_PUBLIC_NETWORKS`.
 
 Register real handles from the Directory page (the seed addresses are for local/fork only). Contract verification on the explorer is not working yet; link this repo and the deployment address in the submission instead.
-
-**This workspace does not include a deployed Aevum testnet address until a funded test wallet deploys the contract.** See the "What Lawrence must do" section in `SUBMISSION_DRAFT.md`.
 
 ### Docker
 
